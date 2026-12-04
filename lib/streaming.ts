@@ -33,28 +33,16 @@ export interface EpisodeServersResponse {
 
 const EMBED_PROVIDERS: EmbedProvider[] = [
   {
-    id: "vidhawk",
-    name: "VidHawk",
+    id: "animeembed",
+    name: "AnimeEmbed",
     getEmbedUrl: (anilistId, episode, lang) =>
-      `https://vidhawk.buzz/embed/ani/${anilistId}/${episode}/${lang}`,
-  },
-  {
-    id: "megaplay",
-    name: "MegaPlay",
-    getEmbedUrl: (anilistId, episode, lang) =>
-      `https://megaplay.buzz/stream/ani/${anilistId}/${episode}/${lang}`,
-  },
-  {
-    id: "megavid",
-    name: "MegaVid",
-    getEmbedUrl: (anilistId, episode, lang) =>
-      `https://megavid.buzz/ani/${anilistId}/${episode}/${lang}`,
+      `https://animeembed.com/embed/ani/${anilistId}/${episode}?track=${lang}`,
   },
   {
     id: "anixo",
     name: "AniXo",
     getEmbedUrl: (anilistId, episode, lang) =>
-      `https://anixo.buzz/embed/ani/${anilistId}/${episode}/${lang}`,
+      `https://anixo.buzz/embed/ani/${anilistId}/${episode}/${lang}?server=2`,
   },
 ]
 
@@ -126,6 +114,26 @@ export function getEmbedUrlById(
 }
 
 const SERVER_STORAGE_PREFIX = "aniline-server:"
+const AUDIO_LANG_KEY = "aniline-audio-lang"
+
+export function loadStoredAudioLang(): StreamLang | null {
+  if (typeof window === "undefined") return null
+  try {
+    const v = window.localStorage.getItem(AUDIO_LANG_KEY)
+    return v === "dub" || v === "sub" ? v : null
+  } catch {
+    return null
+  }
+}
+
+export function storeAudioLang(lang: StreamLang): void {
+  if (typeof window === "undefined") return
+  try {
+    window.localStorage.setItem(AUDIO_LANG_KEY, lang)
+  } catch {
+    // localStorage no disponible: se ignora
+  }
+}
 
 export function loadStoredServer(key: string): string | null {
   if (typeof window === "undefined") return null

@@ -1,14 +1,18 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { createAdminSupabaseClient } from "@/lib/server/supabase";
+import { createAdminSupabaseClient, hasSupabaseAdminConfig } from "@/lib/server/supabase";
 import { rateLimit } from "@/lib/rate-limit";
 import { obtenerIP, esUUID, esEnteroEnRango, verificarOrigen, cuerpoDentroDelLimite, respuestaLimite, errorInterno } from "@/lib/security";
+
+function uuidSeguro(valor: string | null | undefined): valor is string {
+  return esUUID(valor);
+}
 
 export async function GET(req: NextRequest) {
   try {
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
     const userId = token?.sub || null;
-    if (!userId) return NextResponse.json({ ok: true, items: [], inList: false, segundos: 0 });
+    if (!uuidSeguro(userId)) return NextResponse.json({ ok: true, items: [], inList: false, segundos: 0 });
 
     const ip = obtenerIP(req);
     const limite = await rateLimit({ clave: `historial:${ip}`, maximo: 120, ventanaSegundos: 60 });
@@ -22,6 +26,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "anime_id inválido." }, { status: 400 });
     }
 
+    if (!hasSupabaseAdminConfig()) return NextResponse.json({ ok: true, items: [], inList: false, segundos: 0 });
+    if (!hasSupabaseAdminConfig()) return NextResponse.json({ ok: true });
     const supabase = createAdminSupabaseClient();
     let query = supabase.from("historial").select("*").eq("user_id", userId).order("visto_en", { ascending: false });
 

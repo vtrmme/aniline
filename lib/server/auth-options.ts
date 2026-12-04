@@ -2,7 +2,7 @@ import type { NextAuthOptions, Session } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import type { JWT } from "next-auth/jwt";
 import type { Account, Profile as OAuthProfile, User } from "next-auth";
-import { createAdminSupabaseClient } from "@/lib/server/supabase";
+import { createAdminSupabaseClient, hasSupabaseAdminConfig } from "@/lib/server/supabase";
 import { esOwner } from "@/lib/security";
 
 interface GoogleOAuthProfile extends OAuthProfile {
@@ -32,6 +32,7 @@ async function guardarPerfilGoogle(params: {
   name: string | null;
   image: string | null;
 }): Promise<void> {
+  if (!hasSupabaseAdminConfig()) return;
   const supabase = createAdminSupabaseClient();
   const ahora = new Date().toISOString();
 

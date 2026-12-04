@@ -41,11 +41,13 @@ interface EpisodePlayerProps {
   onMarkWatched?: () => void;
   labels: {
     markWatched: string;
+    audioLabel: string;
     sub: string;
     dub: string;
     notAvailable: string;
     invalidYoutube: string;
     noServers: string;
+    noServersForMode: string;
     loading: string;
   };
 }
@@ -87,7 +89,8 @@ export function EpisodePlayer({
     initialSecondsRef.current = initialSeconds;
   });
 
-  const storedServerId = useMemo(() => loadStoredServer(storageKey), [storageKey]);
+  const serverStorageKey = `${storageKey}:${lang}`;
+  const storedServerId = useMemo(() => loadStoredServer(serverStorageKey), [serverStorageKey]);
 
   const getSrcFor = useCallback(
     (server: StreamServerInfo): string | null => {
@@ -105,23 +108,36 @@ export function EpisodePlayer({
     [nativeUrl, hlsUrl, hlsUrls, youtubeUrl, anilistId, episode, lang]
   );
 
+  const modeServers = useMemo(() => {
+    const embeds = servers.filter((s) => s.kind === "embed");
+    const hls = servers.filter((s) => s.kind === "hls");
+    const native = servers.filter((s) => s.kind === "native");
+    const youtube = servers.filter((s) => s.kind === "youtube");
+    if (lang === "dub") {
+      // Doblaje: solo proveedores embed (soportan ?lang=dub). HLS/nativo/youtube no son doblaje castellano.
+      return [...embeds];
+    }
+    // Sub japonés: priorizar fuentes controladas con subtítulos ES.
+    return [...hls, ...native, ...embeds, ...youtube];
+  }, [servers, lang]);
+
   const selected = useMemo(() => {
-    if (servers.length === 0) return null;
+    if (modeServers.length === 0) return null;
     const preferred = manualId ?? storedServerId;
     if (preferred) {
-      const match = servers.find((s) => s.id === preferred);
+      const match = modeServers.find((s) => s.id === preferred);
       if (match && getSrcFor(match)) return match;
     }
-    const primeroValido = servers.find((s) => getSrcFor(s));
-    return primeroValido || servers[0];
-  }, [servers, manualId, storedServerId, getSrcFor]);
+    const primeroValido = modeServers.find((s) => getSrcFor(s));
+    return primeroValido || modeServers[0];
+  }, [modeServers, manualId, storedServerId, getSrcFor]);
 
   const handleSelect = useCallback(
     (id: string) => {
       setManualId(id);
-      storeServer(storageKey, id);
+      storeServer(serverStorageKey, id);
     },
-    [storageKey]
+    [serverStorageKey]
   );
 
   const reportProgress = useCallback((seconds: number) => {
@@ -136,7 +152,7 @@ export function EpisodePlayer({
   }, []);
 
   const currentSrc = useMemo(() => (selected ? getSrcFor(selected) : null), [selected, getSrcFor]);
-  const anyAvailable = useMemo(() => servers.some((s) => !!getSrcFor(s)), [servers, getSrcFor]);
+  const anyAvailable = useMemo(() => modeServers.some((s) => !!getSrcFor(s)), [modeServers, getSrcFor]);
 
   const pistas = useMemo(() => {
     if (!selected) return [];
@@ -172,6 +188,8 @@ export function EpisodePlayer({
             "settings",
             "fullscreen",
           ],
+          captions: { active: true, language: "es", update: true },
+          iconUrl: "/plyr.svg",
           hideControls: false,
           clickToPlay: true,
         });
@@ -279,25 +297,31 @@ export function EpisodePlayer({
     }, EMBED_INTERACTION_MS);
   }, [markWatched]);
 
-  if (servers.length === 0) {
+  if (modeServers.length === 0) {
     return (
-      <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-black/60">
-        <p className="p-8 text-center text-gray-400">{labels.noServers}</p>
+      <div>
+        <AudioLangSelector lang={lang} onLangChange={onLangChange} labels={labels} />
+        <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-black/60">
+          <p className="p-8 text-center text-gray-400">{labels.noServersForMode}</p>
+        </div>
       </div>
     );
   }
 
   if (!selected || !currentSrc) {
     return (
-      <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-black/60">
-        {anyAvailable ? (
-          <div className="flex flex-col items-center gap-3 text-gray-400">
-            <div className="h-10 w-10 animate-pulse rounded-full bg-[var(--surface)]" />
-            <p className="text-sm">{labels.loading}</p>
-          </div>
-        ) : (
-          <p className="p-8 text-center text-gray-400">{labels.notAvailable}</p>
-        )}
+      <div>
+        <AudioLangSelector lang={lang} onLangChange={onLangChange} labels={labels} />
+        <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-black/60">
+          {anyAvailable ? (
+            <div className="flex flex-col items-center gap-3 text-gray-400">
+              <div className="h-10 w-10 animate-pulse rounded-full bg-[var(--surface)]" />
+              <p className="text-sm">{labels.loading}</p>
+            </div>
+          ) : (
+            <p className="p-8 text-center text-gray-400">{labels.noServersForMode}</p>
+          )}
+        </div>
       </div>
     );
   }
@@ -307,8 +331,10 @@ export function EpisodePlayer({
 
   return (
     <div>
+      <AudioLangSelector lang={lang} onLangChange={onLangChange} labels={labels} />
+
       <div className="-mt-1 mb-3 flex items-center gap-2 overflow-x-auto pb-2">
-        {servers.map((server) => (
+        {modeServers.map((server) => (
           <button
             key={server.id}
             type="button"
@@ -322,26 +348,6 @@ export function EpisodePlayer({
             {server.name}
           </button>
         ))}
-        <div className="ml-auto flex shrink-0 items-center gap-1 rounded-lg bg-white/10 p-1">
-          <button
-            type="button"
-            onClick={() => onLangChange("sub")}
-            className={`rounded px-2 py-1 text-xs font-semibold transition ${
-              lang === "sub" ? "bg-white/20 text-white" : "text-gray-400 hover:text-white"
-            }`}
-          >
-            {labels.sub}
-          </button>
-          <button
-            type="button"
-            onClick={() => onLangChange("dub")}
-            className={`rounded px-2 py-1 text-xs font-semibold transition ${
-              lang === "dub" ? "bg-white/20 text-white" : "text-gray-400 hover:text-white"
-            }`}
-          >
-            {labels.dub}
-          </button>
-        </div>
       </div>
 
       <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
@@ -372,12 +378,12 @@ export function EpisodePlayer({
         )}
         {supportsLang && (
           <span className="absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-gray-300">
-            {lang === "sub" ? labels.sub : labels.dub}
+            {lang === "sub" ? "SUB ES" : "CAST"}
           </span>
         )}
-        {selected.kind === "embed" && pistas.length === 0 && (
+        {selected.kind === "embed" && pistas.length === 0 && lang === "sub" && (
           <div className="pointer-events-none absolute bottom-2 left-2 right-2 rounded bg-black/70 px-2 py-1 text-[11px] text-amber-300">
-            Subtitles depend on the external server.
+            Los subtítulos dependen del reproductor externo.
           </div>
         )}
       </div>
@@ -393,6 +399,48 @@ export function EpisodePlayer({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function AudioLangSelector({
+  lang,
+  onLangChange,
+  labels,
+}: {
+  lang: StreamLang;
+  onLangChange: (lang: StreamLang) => void;
+  labels: { audioLabel: string; sub: string; dub: string };
+}) {
+  return (
+    <div className="mb-3">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">{labels.audioLabel}</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => onLangChange("dub")}
+          className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+            lang === "dub"
+              ? "border-[var(--brand)] bg-[var(--brand)]/15 text-white shadow-[0_0_0_1px_rgba(229,9,20,0.35)]"
+              : "border-white/10 bg-white/5 text-gray-300 hover:border-white/20 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          <span className="block">{labels.dub}</span>
+          <span className="mt-0.5 block text-[11px] font-normal opacity-75">Audio en español (según disponibilidad)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onLangChange("sub")}
+          className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+            lang === "sub"
+              ? "border-[var(--brand)] bg-[var(--brand)]/15 text-white shadow-[0_0_0_1px_rgba(229,9,20,0.35)]"
+              : "border-white/10 bg-white/5 text-gray-300 hover:border-white/20 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          <span className="block">{labels.sub}</span>
+          <span className="mt-0.5 block text-[11px] font-normal opacity-75">Audio original + subtítulos en español</span>
+        </button>
+      </div>
     </div>
   );
 }

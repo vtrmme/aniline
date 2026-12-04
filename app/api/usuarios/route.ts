@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { createAdminSupabaseClient } from "@/lib/server/supabase";
+import { createAdminSupabaseClient, hasSupabaseAdminConfig } from "@/lib/server/supabase";
 import { rateLimit } from "@/lib/rate-limit";
 import { obtenerIP, esOwner, respuestaLimite, errorInterno, noAutorizado } from "@/lib/security";
 

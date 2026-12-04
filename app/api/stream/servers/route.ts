@@ -108,10 +108,22 @@ async function buscarSubtituloSubdl(
 }
 
 function pistaAniZoneEspanol(subs: SubtituloAniZone[]): SubtitleTrack | null {
-  const es = subs.find((s) => idiomaEsEspanol(s.idioma))
-  if (!es) return null
+  const candidatos = subs.filter((s) => idiomaEsEspanol(s.idioma))
+  if (candidatos.length === 0) return null
+  const esForzado = (s: SubtituloAniZone) => /forced|forzado|signs|songs/i.test(`${s.titulo} ${s.idioma}`)
+  const completos = candidatos.filter((s) => !esForzado(s))
+  const pool = completos.length > 0 ? completos : candidatos
+  const puntaje = (s: SubtituloAniZone) => {
+    const t = `${s.titulo} ${s.idioma}`.toLowerCase()
+    let p = 0
+    if (t.includes("latin") || t.includes("latam") || t.includes("419")) p += 3
+    if (t.includes("spanish") || t.includes("espan")) p += 2
+    if (t === "es" || t.includes(" es")) p += 1
+    return p
+  }
+  const elegido = [...pool].sort((a, b) => puntaje(b) - puntaje(a))[0]
   return {
-    src: `/api/stream/anizone/seg?src=${encodeURIComponent(es.archivo)}&as=vtt`,
+    src: `/api/stream/anizone/seg?src=${encodeURIComponent(elegido.archivo)}&as=vtt`,
     label: "Español",
     lang: "es",
     default: true,
@@ -307,18 +319,17 @@ export async function GET(req: Request) {
       hlsServers.push({ id: "hls", name: "HD", kind: "hls" })
     }
 
-    const tieneFuenteControlada =
-      !!controlado.hlsUrl ||
-      !!nativeUrl ||
-      (hlsExterno !== null && controlado.subtitles.length > 0)
-
     const nativos = baseDescriptors.filter((s) => s.kind === "native")
     const embeds = baseDescriptors.filter((s) => s.kind === "embed")
     const youtube = baseDescriptors.filter((s) => s.kind === "youtube")
 
-    const descriptors: ServerDescriptor[] = tieneFuenteControlada
-      ? [...hlsServers, ...nativos, ...youtube, ...embeds]
-      : [...hlsServers, ...nativos, ...embeds, ...youtube]
+    // En "dub" (castellano) priorizar embeds (soportan /sub|/dub). Las fuentes HLS/nativo son audio JP.
+    const descriptors: ServerDescriptor[] =
+      lang === "dub"
+        ? [...embeds, ...hlsServers, ...nativos, ...youtube]
+        : controlado.hlsUrl || !!nativeUrl || (hlsExterno !== null && controlado.subtitles.length > 0)
+          ? [...hlsServers, ...nativos, ...youtube, ...embeds]
+          : [...hlsServers, ...nativos, ...embeds, ...youtube]
 
     const hlsPrincipal = controlado.hlsUrl || hlsExterno
 

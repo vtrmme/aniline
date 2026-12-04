@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { createAdminSupabaseClient } from "@/lib/server/supabase";
+import { createAdminSupabaseClient, hasSupabaseAdminConfig } from "@/lib/server/supabase";
 import { rateLimit } from "@/lib/rate-limit";
 import { obtenerIP, esUUID, esEstadoWatchlist, verificarOrigen, cuerpoDentroDelLimite, respuestaLimite, errorInterno } from "@/lib/security";
 
@@ -25,6 +25,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ ok: false, error: "anime_id inválido." }, { status: 400 });
     }
 
+    if (!hasSupabaseAdminConfig()) return NextResponse.json({ ok: true, items: [] });
+    if (!hasSupabaseAdminConfig()) return NextResponse.json({ ok: false, error: "Servicio no disponible." }, { status: 503 });
     const supabase = createAdminSupabaseClient();
     const { data } = await supabase
       .from("watchlists")

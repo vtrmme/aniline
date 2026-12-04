@@ -9,7 +9,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import type { Lang } from "@/lib/i18n/translations";
 import { EpisodePlayer, type StreamServerInfo, type SubtitleTrackInfo } from "@/components/episode/EpisodePlayer";
 import { VideoPlayer } from "@/components/episode/VideoPlayer";
-import type { StreamLang } from "@/lib/streaming";
+import { loadStoredAudioLang, storeAudioLang, type StreamLang } from "@/lib/streaming";
 
 interface EpisodeItem {
   id: string;
@@ -56,7 +56,11 @@ export function EpisodeClient({ anime, episode, episodes, lang }: Props) {
   const [fallbackUnavailable, setFallbackUnavailable] = useState(false);
 
   const [streamResult, setStreamResult] = useState<{ key: string; data: StreamData | null } | null>(null);
-  const [streamLang, setStreamLang] = useState<StreamLang>("sub");
+  const [streamLang, setStreamLang] = useState<StreamLang>(() => loadStoredAudioLang() ?? "sub");
+  const handleLangChange = useCallback((next: StreamLang) => {
+    setStreamLang(next);
+    storeAudioLang(next);
+  }, []);
   const [savedSeconds, setSavedSeconds] = useState(0);
 
   const lastSentRef = useRef(0);
@@ -265,7 +269,7 @@ export function EpisodeClient({ anime, episode, episodes, lang }: Props) {
               anilistId={streamData.anilistId}
               episode={episode.numero}
               lang={streamLang}
-              onLangChange={setStreamLang}
+              onLangChange={handleLangChange}
               nativeUrl={streamData.nativeUrl || nativeFallback}
               youtubeUrl={streamData.youtubeUrl || youtubeFallback}
               hlsUrl={streamData.hlsUrl}
@@ -277,11 +281,13 @@ export function EpisodeClient({ anime, episode, episodes, lang }: Props) {
               onMarkWatched={handleMarkWatched}
               labels={{
                 markWatched: t("markWatched"),
-                sub: t("serverSub"),
-                dub: t("serverDub"),
+                audioLabel: "Audio",
+                sub: "Japonés con subtítulos en español",
+                dub: "Doblaje castellano",
                 notAvailable: t("episodeNotAvailable"),
                 invalidYoutube: t("invalidYoutube"),
                 noServers: t("serverNoServers"),
+                noServersForMode: "No hay reproductores disponibles para este modo. Prueba el otro.",
                 loading: t("playerLoading"),
               }}
             />

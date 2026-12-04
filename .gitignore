@@ -1,4 +1,4 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+﻿# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
 /node_modules
@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -45,17 +46,11 @@ android-twa/app/build/
 android-twa/.gradle/
 android-twa/local.properties
 android-twa/twa-manifest.json.bak
+android-twa/keystore-credentials.txt
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-# Android / twa
-*.jks
-*.keystore
-*.keystore.properties
-android-twa/build/
-android-twa/app/build/
-android-twa/.gradle/
-android-twa/local.properties
-android-twa/twa-manifest.json.bak
-android-twa/keystore-credentials.txt
+google-oauth-credentials.local.txt
+
+dev-local.*.log

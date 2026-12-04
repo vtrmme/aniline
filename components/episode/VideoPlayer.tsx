@@ -59,6 +59,8 @@ export function VideoPlayer({ videoUrl, youtubeUrl, initialSeconds = 0, onProgre
         const Plyr = m.default;
         playerRef.current = new Plyr(ref.current, {
           controls: ["play-large", "play", "progress", "current-time", "mute", "volume", "captions", "settings", "fullscreen"],
+          captions: { active: true, language: "es", update: true },
+          iconUrl: "/plyr.svg",
           hideControls: false,
           clickToPlay: true,
         });

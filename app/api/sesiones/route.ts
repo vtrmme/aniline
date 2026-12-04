@@ -1,19 +1,25 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { createAdminSupabaseClient } from "@/lib/server/supabase";
+import { createAdminSupabaseClient, hasSupabaseAdminConfig } from "@/lib/server/supabase";
 import { rateLimit } from "@/lib/rate-limit";
 import { obtenerIP, esUUID, esEnteroEnRango, verificarOrigen, cuerpoDentroDelLimite, respuestaLimite, errorInterno, noAutorizado } from "@/lib/security";
+
+function uuidSeguro(valor: string | null | undefined): valor is string {
+  return esUUID(valor);
+}
 
 export async function GET(req: NextRequest) {
   try {
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
     const userId = token?.sub || null;
-    if (!userId) return noAutorizado();
+    if (!uuidSeguro(userId)) return NextResponse.json({ ok: true, items: [] });
 
     const ip = obtenerIP(req);
     const limite = await rateLimit({ clave: `sesiones:${ip}`, maximo: 120, ventanaSegundos: 60 });
     if (!limite.permitido) return respuestaLimite();
 
+    if (!hasSupabaseAdminConfig()) return NextResponse.json({ ok: true, items: [] });
+    if (!hasSupabaseAdminConfig()) return NextResponse.json({ ok: true });
     const supabase = createAdminSupabaseClient();
     const { data, error } = await supabase
       .from("sesiones")
@@ -39,7 +45,7 @@ export async function POST(req: Request) {
     const nextReq = new NextRequest(req.url, { headers: req.headers });
     const token = await getToken({ req: nextReq, secret: process.env.NEXTAUTH_SECRET });
     const userId = token?.sub || null;
-    if (!userId) return NextResponse.json({ ok: false, error: "No autenticado." }, { status: 401 });
+    if (!uuidSeguro(userId)) return NextResponse.json({ ok: true });
 
     const ip = obtenerIP(req);
     const limite = await rateLimit({ clave: `sesiones:${ip}`, maximo: 120, ventanaSegundos: 60 });

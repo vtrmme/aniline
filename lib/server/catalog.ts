@@ -1,7 +1,11 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { createAdminSupabaseClient } from "@/lib/server/supabase";
+import { createAdminSupabaseClient, hasSupabaseAdminConfig } from "@/lib/server/supabase";
 import type { AnimeRow, EpisodeRow } from "@/types/db";
+
+function canUseDb(): boolean {
+  return hasSupabaseAdminConfig();
+}
 
 export type SortOrder = "recientes" | "puntuacion";
 
@@ -70,6 +74,7 @@ export async function listAnimes(filters: CatalogFilters = {}): Promise<PagedRes
   const perPage = Math.min(48, Math.max(1, filters.perPage || DEFAULT_PER_PAGE));
   const from = (page - 1) * perPage;
   const to = from + perPage - 1;
+  if (!canUseDb()) return { items: [], total: 0, page, perPage, totalPages: 1 };
 
   const supabase = createAdminSupabaseClient();
   let qb = supabase.from("animes").select("*", { count: "exact" });
@@ -93,6 +98,7 @@ export async function listAnimes(filters: CatalogFilters = {}): Promise<PagedRes
 
 export const getCatalogFacets = unstable_cache(
   async (): Promise<CatalogFacets> => {
+    if (!canUseDb()) return { generos: [], anios: [], estados: [] };
     const supabase = createAdminSupabaseClient();
     const generos = new Set<string>();
     const anios = new Set<number>();
@@ -125,6 +131,7 @@ export const getCatalogFacets = unstable_cache(
 
 export const getFeaturedAnime = unstable_cache(
   async (): Promise<AnimeRow | null> => {
+    if (!canUseDb()) return null;
     const supabase = createAdminSupabaseClient();
     const { data } = await supabase
       .from("animes")
@@ -152,6 +159,7 @@ export async function getAnimeRow(opts: {
   orden?: SortOrder;
   limit?: number;
 }): Promise<AnimeRow[]> {
+  if (!canUseDb()) return [];
   const supabase = createAdminSupabaseClient();
   let qb = supabase.from("animes").select("*");
   if (opts.estado) qb = qb.eq("estado", opts.estado);
@@ -169,6 +177,7 @@ export async function getAnimeRow(opts: {
 
 export const getLatestEpisodes = unstable_cache(
   async (limit = 12): Promise<LatestEpisodeItem[]> => {
+    if (!canUseDb()) return [];
     const supabase = createAdminSupabaseClient();
     const { data, error } = await supabase
       .from("episodes")
@@ -194,6 +203,7 @@ export const getLatestEpisodes = unstable_cache(
 );
 
 export const getAnimeBySlug = cache(async (slug: string): Promise<(AnimeRow & { episodes: EpisodeRow[] }) | null> => {
+  if (!canUseDb()) return null;
   const supabase = createAdminSupabaseClient();
   const { data, error } = await supabase
     .from("animes")
@@ -209,6 +219,7 @@ export const getAnimeBySlug = cache(async (slug: string): Promise<(AnimeRow & { 
 export async function getSimilarAnimes(anime: AnimeRow, limit = 12): Promise<AnimeRow[]> {
   const genero = anime.genero?.[0];
   if (!genero) return [];
+  if (!canUseDb()) return [];
   const supabase = createAdminSupabaseClient();
   const { data } = await supabase
     .from("animes")
@@ -221,6 +232,7 @@ export async function getSimilarAnimes(anime: AnimeRow, limit = 12): Promise<Ani
 }
 
 export async function getContinueWatching(userId: string, limit = 12): Promise<Array<{ anime: AnimeRow; episodio_numero: number }>> {
+  if (!canUseDb()) return [];
   const supabase = createAdminSupabaseClient();
   const { data: historial, error } = await supabase
     .from("historial")
